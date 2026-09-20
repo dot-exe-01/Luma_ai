@@ -1,0 +1,28 @@
+kind = "web"
+previewPath = "/"
+title = "StudyForge"
+description = "A free AI study platform for high-school students that turns notes or PDFs into practice quizzes with scoring, explanations, and saved progress."
+version = "1.0.0"
+id = "artifacts/studyforge"
+router = "path"
+
+[[services]]
+name = "web"
+paths = [ "/" ]
+localPort = 19683
+
+[services.development]
+run = "pnpm --filter @workspace/studyforge run dev"
+
+[services.production]
+build = [ "pnpm", "--filter", "@workspace/studyforge", "run", "build" ]
+serve = "static"
+publicDir = "artifacts/studyforge/dist/public"
+
+[[services.production.rewrites]]
+from = "/*"
+to = "/index.html"
+
+[services.env]
+PORT = "19683"
+BASE_PATH = "/"

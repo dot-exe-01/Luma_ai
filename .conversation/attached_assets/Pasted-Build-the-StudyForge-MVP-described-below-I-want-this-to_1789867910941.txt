@@ -1,0 +1,332 @@
+Build the StudyForge MVP described below. I want this to be a real working web application, not just a visual mockup.
+
+## Goal
+
+StudyForge is an AI study platform for high-school students. Students can provide their notes or study material and StudyForge turns it into quizzes and other study resources.
+
+The first version should focus on one excellent core experience:
+
+**Study material → AI-generated quiz → student answers → score + explanations**
+
+Do NOT try to recreate every feature of Thea yet.
+
+## IMPORTANT: KEEP IT FREE
+
+I am building and testing this on Replit's free/Starter setup.
+
+For now:
+
+* Use Replit's built-in database where possible.
+* Use Replit's built-in authentication where possible.
+* Use a mock/demo AI system if a real AI API would cost money.
+* Do not require Stripe.
+* Do not add AdSense yet.
+* Do not require Google Drive, Dropbox, Gmail, ElevenLabs, or other external services yet.
+* Do not add any paid service unless absolutely necessary.
+* Do not create any pay-as-you-go billing.
+* Keep the architecture easy to upgrade later.
+
+## MAIN USER FLOW
+
+A new user should be able to:
+
+1. Visit the StudyForge landing page.
+2. Create an account/sign in.
+3. Go to their dashboard.
+4. Upload a PDF OR paste their notes into a text box.
+5. Give the material a title.
+6. Click "Generate Quiz."
+7. StudyForge processes the material.
+8. Generate 10 multiple-choice questions based ONLY on the provided material.
+9. Student answers the questions one at a time.
+10. Show the final score.
+11. Show which questions were correct/incorrect.
+12. Show a short explanation for every incorrect answer.
+13. Save the quiz and result to the user's account.
+14. Allow the student to try another quiz from the same material.
+
+## AI SYSTEM
+
+Create an AI abstraction/provider system.
+
+For development, create a MOCK AI provider that works without an API key.
+
+The mock provider should generate realistic demo questions so I can test the entire application without spending money.
+
+Structure the code so I can later connect an actual AI provider such as OpenAI, Claude, or Gemini without rebuilding the application.
+
+When a real AI provider is eventually connected:
+
+* AI requests must happen server-side.
+* Never expose API keys in frontend code.
+* Use environment variables/secrets.
+* The AI must receive the student's study material.
+* Questions must be based on the supplied material.
+* Do not invent information that isn't supported by the material.
+* Return structured JSON.
+* Validate the JSON before displaying it.
+
+Example question structure:
+
+{
+"question": "Question text",
+"options": [
+"Answer A",
+"Answer B",
+"Answer C",
+"Answer D"
+],
+"correctAnswer": 0,
+"explanation": "Short explanation"
+}
+
+## PDF SUPPORT
+
+Allow users to upload PDF study materials.
+
+For the MVP:
+
+* Extract text from PDFs.
+* Limit file size to prevent abuse.
+* Only allow appropriate file types.
+* Show a useful error if text cannot be extracted.
+* Give the user the option to paste text manually.
+
+Do not permanently store unnecessary copies of uploaded files.
+
+## DASHBOARD
+
+Create a dashboard showing:
+
+* Welcome message
+* Create Study Material button
+* Recent study materials
+* Recent quizzes
+* Quiz scores
+* Number of quizzes completed
+* Average score
+
+Make it clean and easy to understand.
+
+## STUDY MATERIAL PAGE
+
+Show:
+
+* Material title
+* Date created
+* Amount of extracted text
+* Generate Quiz button
+* Previous quizzes from this material
+* Delete material button
+
+## QUIZ PAGE
+
+Include:
+
+* Material title
+* Question number, such as 3/10
+* Progress bar
+* Question
+* Four answer choices
+* Next button
+* Previous button if practical
+* Ability to change an answer before submitting
+* Submit Quiz button on the final question
+
+Do not reveal the correct answer until the quiz is submitted.
+
+## RESULTS PAGE
+
+Show:
+
+* Overall score
+* Percentage
+* Number correct
+* Number incorrect
+* Question-by-question review
+* Correct answer
+* Student's answer
+* Explanation
+* Try Again button
+* Back to Dashboard button
+
+## DESIGN
+
+Make StudyForge look like a modern education/technology startup.
+
+Use:
+
+* Clean layout
+* Rounded cards
+* Good spacing
+* Clear typography
+* Subtle animations
+* Responsive design
+* Desktop and mobile support
+* Accessible contrast
+* Clear buttons
+
+Use a unique StudyForge visual identity.
+
+IMPORTANT:
+Do NOT copy Thea's exact branding, logo, text, or design. StudyForge should have its own identity.
+
+## LANDING PAGE
+
+Create:
+
+Hero:
+"Turn your notes into a quiz."
+
+Subtitle:
+"StudyForge turns your study material into personalized practice questions so you can study smarter."
+
+Buttons:
+"Start Studying"
+"Try Demo"
+
+Sections explaining:
+
+1. Upload your notes
+2. Generate a quiz
+3. Practice and see your results
+
+Include a simple product preview.
+
+## FREE USAGE SYSTEM
+
+For now, create simple usage limits that can be changed later.
+
+Guest/demo users:
+
+* 1 demo quiz
+
+Registered users:
+
+* 3 quiz generations per day
+
+Store usage information in the database.
+
+Make the limits configurable rather than hard-coded throughout the application.
+
+Do NOT implement paid subscriptions yet.
+
+Create a disabled/placeholder "Premium" area that can be developed later.
+
+## DATABASE
+
+Store only necessary information.
+
+Users:
+
+* ID
+* Authentication information handled by Replit
+* Basic profile information
+
+Study materials:
+
+* ID
+* User ID
+* Title
+* Extracted text
+* Created date
+
+Quizzes:
+
+* ID
+* User ID
+* Study material ID
+* Questions
+* Score
+* Created date
+
+Usage:
+
+* User ID
+* Date
+* Number of quiz generations
+
+Make sure one user cannot access another user's study materials or quizzes.
+
+## SECURITY
+
+Follow good security practices.
+
+* Never expose secrets/API keys.
+* Validate file uploads.
+* Limit file size.
+* Validate user permissions server-side.
+* Never trust a user-provided user ID.
+* Prevent users from accessing other users' data.
+* Validate AI-generated data.
+* Handle errors gracefully.
+* Do not log sensitive information.
+
+## CODE QUALITY
+
+I am a beginner learning programming, so keep the code understandable.
+
+Use a clean project structure.
+
+Avoid unnecessary dependencies.
+
+Add comments explaining important/complex sections.
+
+Do not over-engineer the application.
+
+## TESTING
+
+Before telling me the project is complete:
+
+1. Run the application.
+2. Test registration/login.
+3. Test creating study material.
+4. Test PDF upload.
+5. Test pasted text.
+6. Test mock quiz generation.
+7. Test answering questions.
+8. Test scoring.
+9. Test results.
+10. Test saving/retrieving quizzes.
+11. Test usage limits.
+12. Test that users cannot access other users' data.
+13. Fix any errors you encounter.
+
+Make sure the application works completely WITHOUT a paid AI API.
+
+## FUTURE ARCHITECTURE
+
+Design the code so these can be added later without rebuilding the entire application:
+
+* Real AI provider
+* Flashcards
+* AI study guides
+* More quiz types
+* Google Drive import
+* Dropbox import
+* Premium subscriptions through Stripe
+* Advertisements
+* Google Analytics
+* Google Search Console/SEO
+* Custom domain
+* Email notifications
+* Audio study tools using ElevenLabs
+
+But DO NOT implement these features yet.
+
+## FINAL REQUIREMENT
+
+Build the actual functioning application now.
+
+Do not stop at a landing page.
+
+After building it, test it yourself and fix errors.
+
+At the end, explain:
+
+1. What you built.
+2. How the project is structured.
+3. How the mock AI works.
+4. Where I would connect a real AI provider later.
+5. What I should test manually.
+6. Any Replit services or environment variables I need to configure.

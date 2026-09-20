@@ -10,6 +10,10 @@ servers:
 tags:
   - name: health
     description: Health operations
+  - name: Auth
+    description: Browser authentication endpoints.
+  - name: StudyForge
+    description: Study materials, quizzes, results, and usage.
 paths:
   /healthz:
     get:
@@ -24,7 +28,243 @@ paths:
             application/json:
               schema:
                 $ref: "#/components/schemas/HealthStatus"
+  /auth/user:
+    get:
+      tags: [Auth]
+      operationId: getCurrentAuthUser
+      summary: Get the currently authenticated user
+      responses:
+        "200":
+          description: Auth status resolved successfully.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/AuthUserEnvelope"
+  /login:
+    get:
+      tags: [Auth]
+      operationId: beginBrowserLogin
+      summary: Start browser login
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect to the authentication provider.
+  /callback:
+    get:
+      tags: [Auth]
+      operationId: handleBrowserLoginCallback
+      summary: Complete browser login
+      responses:
+        "302":
+          description: Redirect after authentication.
+  /logout:
+    get:
+      tags: [Auth]
+      operationId: logoutBrowserSession
+      summary: Log out the current user
+      parameters:
+        - name: returnTo
+          in: query
+          required: false
+          schema:
+            type: string
+      responses:
+        "302":
+          description: Redirect after logout.
+  /dashboard:
+    get:
+      tags: [StudyForge]
+      operationId: getDashboard
+      summary: Get the user's dashboard summary
+      responses:
+        "200":
+          description: Dashboard summary.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Dashboard"
+        "401":
+          description: Authentication required.
+  /materials:
+    get:
+      tags: [StudyForge]
+      operationId: listMaterials
+      summary: List the user's study materials
+      responses:
+        "200":
+          description: Study materials.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/StudyMaterial"
+    post:
+      tags: [StudyForge]
+      operationId: createMaterial
+      summary: Create a study material from text
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/StudyMaterialInput"
+      responses:
+        "201":
+          description: Study material created.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudyMaterial"
+        "400":
+          description: Invalid study material.
+        "401":
+          description: Authentication required.
+  /materials/upload:
+    post:
+      tags: [StudyForge]
+      operationId: uploadMaterial
+      summary: Upload a PDF study material
+      requestBody:
+        required: true
+        content:
+          multipart/form-data:
+            schema:
+              $ref: "#/components/schemas/StudyMaterialUpload"
+      responses:
+        "201":
+          description: Study material created from the PDF.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudyMaterial"
+        "400":
+          description: Invalid file or no text could be extracted.
+        "401":
+          description: Authentication required.
+  /materials/{materialId}:
+    get:
+      tags: [StudyForge]
+      operationId: getMaterial
+      summary: Get one study material
+      parameters:
+        - $ref: "#/components/parameters/MaterialId"
+      responses:
+        "200":
+          description: Study material details.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/StudyMaterialDetail"
+        "404":
+          description: Material not found.
+    delete:
+      tags: [StudyForge]
+      operationId: deleteMaterial
+      summary: Delete one study material
+      parameters:
+        - $ref: "#/components/parameters/MaterialId"
+      responses:
+        "200":
+          description: Material deleted.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/SuccessResponse"
+        "404":
+          description: Material not found.
+  /materials/{materialId}/quizzes:
+    get:
+      tags: [StudyForge]
+      operationId: listMaterialQuizzes
+      summary: List quizzes for one material
+      parameters:
+        - $ref: "#/components/parameters/MaterialId"
+      responses:
+        "200":
+          description: Quizzes for the material.
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  $ref: "#/components/schemas/QuizSummary"
+    post:
+      tags: [StudyForge]
+      operationId: generateQuiz
+      summary: Generate a quiz from study material
+      parameters:
+        - $ref: "#/components/parameters/MaterialId"
+      responses:
+        "201":
+          description: Generated quiz.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quiz"
+        "403":
+          description: Daily usage limit reached.
+        "404":
+          description: Material not found.
+  /quizzes/{quizId}:
+    get:
+      tags: [StudyForge]
+      operationId: getQuiz
+      summary: Get a quiz
+      parameters:
+        - $ref: "#/components/parameters/QuizId"
+      responses:
+        "200":
+          description: Quiz.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/Quiz"
+        "404":
+          description: Quiz not found.
+  /quizzes/{quizId}/submit:
+    post:
+      tags: [StudyForge]
+      operationId: submitQuiz
+      summary: Submit answers and save a quiz result
+      parameters:
+        - $ref: "#/components/parameters/QuizId"
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuizSubmissionInput"
+      responses:
+        "200":
+          description: Scored quiz result.
+          content:
+            application/json:
+              schema:
+                $ref: "#/components/schemas/QuizResult"
+        "400":
+          description: Invalid answers.
+        "404":
+          description: Quiz not found.
 components:
+  parameters:
+    MaterialId:
+      name: materialId
+      in: path
+      required: true
+      schema:
+        type: integer
+    QuizId:
+      name: quizId
+      in: path
+      required: true
+      schema:
+        type: integer
   schemas:
     HealthStatus:
       type: object
@@ -33,4 +273,242 @@ components:
           type: string
       required:
         - status
+    AuthUser:
+      type: object
+      required: [id, email, firstName, lastName, profileImageUrl]
+      properties:
+        id:
+          type: string
+        email:
+          type: [string, "null"]
+        firstName:
+          type: [string, "null"]
+        lastName:
+          type: [string, "null"]
+        profileImageUrl:
+          type: [string, "null"]
+    AuthUserEnvelope:
+      type: object
+      required: [user]
+      properties:
+        user:
+          oneOf:
+            - $ref: "#/components/schemas/AuthUser"
+            - type: "null"
+    StudyMaterialInput:
+      type: object
+      required: [title, text]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        text:
+          type: string
+          minLength: 80
+          maxLength: 50000
+    StudyMaterial:
+      type: object
+      required: [id, title, textLength, createdAt, quizCount]
+      properties:
+        id:
+          type: integer
+        title:
+          type: string
+        textLength:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        quizCount:
+          type: integer
+    StudyMaterialDetail:
+      allOf:
+        - $ref: "#/components/schemas/StudyMaterial"
+        - type: object
+          required: [text, quizzes]
+          properties:
+            text:
+              type: string
+            quizzes:
+              type: array
+              items:
+                $ref: "#/components/schemas/QuizSummary"
+    QuizSummary:
+      type: object
+      required: [id, materialId, createdAt, score, questionCount]
+      properties:
+        id:
+          type: integer
+        materialId:
+          type: integer
+        createdAt:
+          type: string
+          format: date-time
+        score:
+          type: [integer, "null"]
+        questionCount:
+          type: integer
+    QuizQuestion:
+      type: object
+      required: [id, question, options, correctAnswer, explanation]
+      properties:
+        id:
+          type: integer
+        question:
+          type: string
+        options:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: string
+        correctAnswer:
+          type: integer
+          minimum: 0
+          maximum: 3
+        explanation:
+          type: string
+    Quiz:
+      type: object
+      required: [id, materialId, materialTitle, questions, createdAt, score]
+      properties:
+        id:
+          type: integer
+        materialId:
+          type: integer
+        materialTitle:
+          type: string
+        questions:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/QuizQuestionPublic"
+        createdAt:
+          type: string
+          format: date-time
+        score:
+          type: [integer, "null"]
+    QuizQuestionPublic:
+      type: object
+      required: [id, question, options]
+      properties:
+        id:
+          type: integer
+        question:
+          type: string
+        options:
+          type: array
+          minItems: 4
+          maxItems: 4
+          items:
+            type: string
+    StudyMaterialUpload:
+      type: object
+      required: [title, file]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        file:
+          type: string
+          format: binary
+    QuizAnswerInput:
+      type: object
+      required: [questionId, answer]
+      properties:
+        questionId:
+          type: integer
+        answer:
+          type: integer
+          minimum: 0
+          maximum: 3
+    QuizSubmissionInput:
+      type: object
+      required: [answers]
+      properties:
+        answers:
+          type: array
+          minItems: 10
+          maxItems: 10
+          items:
+            $ref: "#/components/schemas/QuizAnswerInput"
+    QuizReview:
+      type: object
+      required: [questionId, question, options, correctAnswer, studentAnswer, explanation, isCorrect]
+      properties:
+        questionId:
+          type: integer
+        question:
+          type: string
+        options:
+          type: array
+          items:
+            type: string
+        correctAnswer:
+          type: integer
+        studentAnswer:
+          type: integer
+        explanation:
+          type: string
+        isCorrect:
+          type: boolean
+    QuizResult:
+      type: object
+      required: [quizId, materialId, materialTitle, score, percentage, correctCount, incorrectCount, reviews]
+      properties:
+        quizId:
+          type: integer
+        materialId:
+          type: integer
+        materialTitle:
+          type: string
+        score:
+          type: integer
+        percentage:
+          type: integer
+        correctCount:
+          type: integer
+        incorrectCount:
+          type: integer
+        reviews:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizReview"
+    UsageInfo:
+      type: object
+      required: [used, limit, remaining]
+      properties:
+        used:
+          type: integer
+        limit:
+          type: integer
+        remaining:
+          type: integer
+    Dashboard:
+      type: object
+      required: [materials, recentQuizzes, completedQuizzes, averageScore, usage]
+      properties:
+        materials:
+          type: array
+          items:
+            $ref: "#/components/schemas/StudyMaterial"
+        recentQuizzes:
+          type: array
+          items:
+            $ref: "#/components/schemas/QuizSummary"
+        completedQuizzes:
+          type: integer
+        averageScore:
+          type: integer
+        usage:
+          $ref: "#/components/schemas/UsageInfo"
+    SuccessResponse:
+      type: object
+      required: [success]
+      properties:
+        success:
+          type: boolean
 
