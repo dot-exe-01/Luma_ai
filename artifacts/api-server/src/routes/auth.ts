@@ -77,6 +77,50 @@ router.get("/auth/user", (req, res) => {
 });
 
 router.get("/login", async (req, res) => {
+  // Local development login.
+  // This is intentionally enabled only when NODE_ENV=development.
+  if (process.env.NODE_ENV === "development") {
+    const [user] = await db
+      .insert(usersTable)
+      .values({
+        id: "local-dev-user",
+        email: "local@luma.ai",
+        firstName: "Luma",
+        lastName: "Demo User",
+        profileImageUrl: null,
+      })
+      .onConflictDoUpdate({
+        target: usersTable.id,
+        set: {
+          email: "local@luma.ai",
+          firstName: "Luma",
+          lastName: "Demo User",
+          profileImageUrl: null,
+          updatedAt: new Date(),
+        },
+      })
+      .returning();
+
+    const sessionData: SessionData = {
+      user: {
+        id: user.id,
+        email: user.email,
+        firstName: user.firstName,
+        lastName: user.lastName,
+        profileImageUrl: user.profileImageUrl,
+      },
+      access_token: "local-dev",
+      expires_at: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 365,
+    };
+
+    const sid = await createSession(sessionData);
+    setSessionCookie(res, sid);
+
+    res.redirect(safeReturnTo(req.query.returnTo));
+    return;
+  }
+
+  // Production/Replit OIDC login
   const config = await getOidcConfig();
   const callbackUrl = `${getOrigin(req)}/api/callback`;
   const state = oidc.randomState();
