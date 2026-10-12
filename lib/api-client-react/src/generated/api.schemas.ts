@@ -92,7 +92,7 @@ export interface Quiz {
   materialTitle: string;
   /**
      * @minItems 10
-     * @maxItems 10
+     * @maxItems 50
      */
   questions: QuizQuestionPublic[];
   createdAt: string;
@@ -121,9 +121,18 @@ export interface QuizAnswerInput {
 export interface QuizSubmissionInput {
   /**
      * @minItems 10
-     * @maxItems 10
+     * @maxItems 50
      */
   answers: QuizAnswerInput[];
+}
+
+export interface QuizGenerationInput {
+  /**
+     * Number of questions to generate, between 10 and 50.
+     * @minimum 10
+     * @maximum 50
+     */
+  questionCount?: number;
 }
 
 export interface QuizReview {

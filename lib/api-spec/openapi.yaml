@@ -200,6 +200,12 @@ paths:
       summary: Generate a quiz from study material
       parameters:
         - $ref: "#/components/parameters/MaterialId"
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              $ref: "#/components/schemas/QuizGenerationInput"
       responses:
         "201":
           description: Generated quiz.
@@ -382,7 +388,7 @@ components:
         questions:
           type: array
           minItems: 10
-          maxItems: 10
+          maxItems: 50
           items:
             $ref: "#/components/schemas/QuizQuestionPublic"
         createdAt:
@@ -432,9 +438,18 @@ components:
         answers:
           type: array
           minItems: 10
-          maxItems: 10
+          maxItems: 50
           items:
             $ref: "#/components/schemas/QuizAnswerInput"
+    QuizGenerationInput:
+      type: object
+      properties:
+        questionCount:
+          type: integer
+          minimum: 10
+          maximum: 50
+          default: 10
+          description: Number of questions to generate, between 10 and 50.
     QuizReview:
       type: object
       required: [questionId, question, options, correctAnswer, studentAnswer, explanation, isCorrect]

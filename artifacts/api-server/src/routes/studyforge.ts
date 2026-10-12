@@ -3,6 +3,7 @@ import {
   CreateMaterialResponse,
   DeleteMaterialParams,
   DeleteMaterialResponse,
+  GenerateQuizBody,
   GenerateQuizParams,
   GenerateQuizResponse,
   GetDashboardResponse,
@@ -32,7 +33,7 @@ import multer from "multer";
 // the package's test harness is not executed during server startup.
 // @ts-expect-error pdf-parse v1 ships without TypeScript declarations.
 import pdfParse from "pdf-parse/lib/pdf-parse.js";
-import { mockAiProvider } from "../lib/mock-ai";
+import { getQuizAiProvider, QuizProviderError } from "../lib/quiz-ai";
 
 const router: IRouter = Router();
 const DAILY_LIMIT = Number(process.env.STUDYFORGE_DAILY_QUIZ_LIMIT ?? "3");
@@ -138,10 +139,22 @@ router.get("/dashboard", async (req, res) => {
   const countMap = new Map(materialCounts.map((item) => [item.materialId, Number(item.total)]));
   const materialCards = materials.map((material) => materialResponse(material, countMap.get(material.id) ?? 0));
   const completed = recentQuizzes.filter((quiz) => quiz.score !== null);
+  const validCompleted = completed.filter(
+    (quiz) =>
+      quiz.questionCount > 0 &&
+      quiz.score !== null &&
+      quiz.score >= 0 &&
+      quiz.score <= quiz.questionCount,
+  );
   const averageScore =
-    completed.length === 0
+    validCompleted.length === 0
       ? 0
-      : Math.round(completed.reduce((sum, quiz) => sum + (quiz.score ?? 0), 0) / completed.length);
+      : Math.round(
+          validCompleted.reduce(
+            (sum, quiz) => sum + ((quiz.score ?? 0) / quiz.questionCount) * 100,
+            0,
+          ) / validCompleted.length,
+        );
 
   res.json(
     GetDashboardResponse.parse({
@@ -281,6 +294,11 @@ router.post("/materials/:materialId/quizzes", async (req, res) => {
     res.status(400).json({ error: "Invalid material id." });
     return;
   }
+  const body = GenerateQuizBody.safeParse(req.body ?? {});
+  if (!body.success) {
+    res.status(400).json({ error: "Choose an integer question count from 10 to 50." });
+    return;
+  }
   const material = await findMaterial(userId, parsed.data.materialId);
   if (!material) {
     res.status(404).json({ error: "Study material not found." });
@@ -291,7 +309,32 @@ router.post("/materials/:materialId/quizzes", async (req, res) => {
     res.status(403).json({ error: `You have reached today's limit of ${DAILY_LIMIT} quiz generations.` });
     return;
   }
-  const questions = await mockAiProvider.generateQuiz(material.extractedText);
+  let questions: QuizQuestionData[];
+  try {
+    questions = await getQuizAiProvider().generateQuiz(material.extractedText, body.data.questionCount);
+  } catch (error) {
+    if (error instanceof QuizProviderError) {
+      req.log.warn(
+        {
+          ...error.diagnostics,
+          safeMessage: error.message,
+        },
+        "Quiz generation provider failed",
+      );
+      res.status(error.statusCode).json({ error: error.message });
+      return;
+    }
+    req.log.error(
+      {
+        errorName: error instanceof Error ? error.name : "QuizGenerationError",
+      },
+      "Quiz generation failed",
+    );
+    res
+      .status(502)
+      .json({ error: "Quiz generation failed. Please try again." });
+    return;
+  }
   const [quiz] = await db
     .insert(quizzesTable)
     .values({ userId, materialId: material.id, questions })
@@ -359,7 +402,11 @@ router.post("/quizzes/:quizId/submit", async (req, res) => {
     return;
   }
   const answerMap = new Map(body.data.answers.map((answer) => [answer.questionId, answer.answer]));
-  if (quiz.questions.some((question) => !answerMap.has(question.id))) {
+  if (
+    body.data.answers.length !== quiz.questions.length ||
+    answerMap.size !== quiz.questions.length ||
+    quiz.questions.some((question) => !answerMap.has(question.id))
+  ) {
     res.status(400).json({ error: "Submit one answer for each question." });
     return;
   }
@@ -387,7 +434,7 @@ router.post("/quizzes/:quizId/submit", async (req, res) => {
       materialId: quiz.materialId,
       materialTitle: material?.title ?? "Study material",
       score: correctCount,
-      percentage: correctCount * 10,
+      percentage: Math.round((correctCount / quiz.questions.length) * 100),
       correctCount,
       incorrectCount: quiz.questions.length - correctCount,
       reviews,

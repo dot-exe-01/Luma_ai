@@ -13,7 +13,7 @@ export interface Quiz {
   materialTitle: string;
   /**
      * @minItems 10
-     * @maxItems 10
+     * @maxItems 50
      */
   questions: QuizQuestionPublic[];
   createdAt: Date;

@@ -204,11 +204,21 @@ export const GenerateQuizParams = zod.object({
   "materialId": zod.coerce.number().int()
 })
 
+export const generateQuizBodyQuestionCountDefault = 10;
+export const generateQuizBodyQuestionCountMin = 10;
+export const generateQuizBodyQuestionCountMax = 50;
+
+
+
+export const GenerateQuizBody = zod.object({
+  "questionCount": zod.number().int().min(generateQuizBodyQuestionCountMin).max(generateQuizBodyQuestionCountMax).default(generateQuizBodyQuestionCountDefault).describe('Number of questions to generate, between 10 and 50.')
+})
+
 export const generateQuizResponseQuestionsItemOptionsMin = 4;
 export const generateQuizResponseQuestionsItemOptionsMax = 4;
 
 export const generateQuizResponseQuestionsMin = 10;
-export const generateQuizResponseQuestionsMax = 10;
+export const generateQuizResponseQuestionsMax = 50;
 
 
 
@@ -237,7 +247,7 @@ export const getQuizResponseQuestionsItemOptionsMin = 4;
 export const getQuizResponseQuestionsItemOptionsMax = 4;
 
 export const getQuizResponseQuestionsMin = 10;
-export const getQuizResponseQuestionsMax = 10;
+export const getQuizResponseQuestionsMax = 50;
 
 
 
@@ -266,7 +276,7 @@ export const submitQuizBodyAnswersItemAnswerMin = 0;
 export const submitQuizBodyAnswersItemAnswerMax = 3;
 
 export const submitQuizBodyAnswersMin = 10;
-export const submitQuizBodyAnswersMax = 10;
+export const submitQuizBodyAnswersMax = 50;
 
 
 

@@ -26,7 +26,10 @@ function sentencePool(material: string) {
 }
 
 export interface AiProvider {
-  generateQuiz(material: string): Promise<QuizQuestionData[]>;
+  generateQuiz(
+    material: string,
+    questionCount?: number,
+  ): Promise<QuizQuestionData[]>;
 }
 
 /**
@@ -35,11 +38,11 @@ export interface AiProvider {
  * keeps the eventual provider interface small.
  */
 export const mockAiProvider: AiProvider = {
-  async generateQuiz(material) {
+  async generateQuiz(material, questionCount = 10) {
     const source = sentencePool(material);
     const fallback = "the supplied study material";
 
-    return Array.from({ length: 10 }, (_, index) => {
+    return Array.from({ length: questionCount }, (_, index) => {
       const answerText = source[index % Math.max(source.length, 1)] ?? fallback;
       const distractors = [1, 2, 3].map((offset) => {
         const candidate = source[(index + offset) % Math.max(source.length, 1)];

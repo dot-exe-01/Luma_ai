@@ -14,6 +14,7 @@ export * from './healthStatus';
 export * from './logoutBrowserSessionParams';
 export * from './quiz';
 export * from './quizAnswerInput';
+export * from './quizGenerationInput';
 export * from './quizQuestion';
 export * from './quizQuestionPublic';
 export * from './quizResult';

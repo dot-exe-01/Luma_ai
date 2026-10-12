@@ -156,4 +156,6 @@ overrides:
   js-yaml: '4.3.2'
 
 allowBuilds:
+  '@google/genai': false
   esbuild: true
+  protobufjs: false

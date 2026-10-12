@@ -223,66 +223,790 @@ function MaterialPage() {
   const quizzesQuery = useListMaterialQuizzes(id);
   const generateQuiz = useGenerateQuiz();
   const deleteMaterial = useDeleteMaterial();
+  const [questionCountInput, setQuestionCountInput] = useState("10");
+  const [questionCountError, setQuestionCountError] = useState("");
   const material = materialQuery.data;
   const quizzes = quizzesQuery.data ?? material?.quizzes ?? [];
-  const doDelete = () => { if (window.confirm('Delete this material and its quizzes? This cannot be undone.')) deleteMaterial.mutate({ materialId: id }, { onSuccess: () => { queryClient.invalidateQueries({ queryKey: getListMaterialsQueryKey() }); queryClient.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); setLocation('/dashboard'); } }); };
-  const doGenerate = () => generateQuiz.mutate({ materialId: id }, { onSuccess: (quiz) => { queryClient.invalidateQueries({ queryKey: getGetMaterialQueryKey(id) }); queryClient.invalidateQueries({ queryKey: getListMaterialQuizzesQueryKey(id) }); setLocation(`/quizzes/${quiz.id}`); } });
-  if (materialQuery.isLoading) return <div className="space-y-5"><Skeleton className="h-8 w-20" /><Skeleton className="h-48" /><Skeleton className="h-64" /></div>;
-  if (materialQuery.isError || !material) return <ErrorState message={errorMessage(materialQuery.error)} onRetry={() => materialQuery.refetch()} />;
-  return <div className="mx-auto max-w-5xl"><Link href="/dashboard" className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground" data-testid="link-material-back"><ArrowLeft size={16} /> Back to overview</Link><div className="mt-8 flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between"><div><p className="sf-mono text-xs text-[#c36b52]">study material</p><h1 className="sf-display mt-2 max-w-3xl text-5xl text-[#252a43]">{material.title}</h1><p className="mt-3 text-sm text-muted-foreground">{material.textLength.toLocaleString()} characters · added {formatDate(material.createdAt)}</p></div><div className="flex gap-2"><GhostButton onClick={doDelete} disabled={deleteMaterial.isPending} className="text-[#a84f42]" data-testid="button-delete-material"><Trash2 size={16} /> Delete</GhostButton><PrimaryButton onClick={doGenerate} disabled={generateQuiz.isPending} data-testid="button-generate-quiz">{generateQuiz.isPending ? <LoaderCircle className="animate-spin" size={17} /> : <Sparkles size={17} />} {generateQuiz.isPending ? 'Forging…' : 'Generate quiz'}</PrimaryButton></div></div>{generateQuiz.isError && <div className="mt-5"><ErrorState message={errorMessage(generateQuiz.error)} /></div>}<div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_.9fr]"><section className="rounded-3xl border border-border bg-card p-6 sm:p-8"><div className="flex items-center justify-between"><div><p className="sf-mono text-[10px] text-muted-foreground">source text</p><h2 className="sf-display mt-2 text-3xl">The lesson, in your words.</h2></div><span className="rounded-full bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground">{material.text.length.toLocaleString()} chars</span></div><p className="mt-6 max-h-[430px] overflow-y-auto whitespace-pre-wrap text-sm leading-7 text-muted-foreground">{material.text}</p></section><section className="rounded-3xl bg-[#252a43] p-6 text-[#fffaf0] sm:p-8"><div className="flex items-center justify-between"><p className="sf-mono text-[10px] text-[#fffaf0]/45">practice rounds</p><span className="flex size-9 items-center justify-center rounded-xl bg-[#f7c94b] text-[#252a43]"><Target size={18} /></span></div>{quizzesQuery.isLoading ? <div className="mt-6 space-y-3"><Skeleton className="h-14 bg-[#fffaf0]/10" /><Skeleton className="h-14 bg-[#fffaf0]/10" /></div> : quizzes.length === 0 ? <div className="py-16"><p className="sf-display text-3xl">Ready when you are.</p><p className="mt-3 text-sm leading-relaxed text-[#fffaf0]/55">Generate ten questions from this material and see what sticks.</p><button onClick={doGenerate} className="mt-6 text-sm font-bold text-[#f7c94b]" data-testid="button-empty-generate">Make my first quiz <ArrowRight className="inline" size={15} /></button></div> : <div className="mt-6 space-y-3">{quizzes.map((quiz) => <Link key={quiz.id} href={quiz.score == null ? `/quizzes/${quiz.id}` : `/results/${quiz.id}`} className="flex items-center gap-3 rounded-2xl border border-[#fffaf0]/10 bg-[#fffaf0]/5 p-3 hover:bg-[#fffaf0]/10" data-testid={`link-material-quiz-${quiz.id}`}><span className="flex size-9 items-center justify-center rounded-xl bg-[#fffaf0]/10 text-xs font-bold text-[#f7c94b]">{quiz.score == null ? '—' : `${Math.round(quiz.score / quiz.questionCount * 100)}%`}</span><span className="flex-1"><span className="block text-sm font-bold">{quiz.score == null ? 'Unfinished round' : 'Completed round'}</span><span className="text-xs text-[#fffaf0]/45">{formatDate(quiz.createdAt)} · {quiz.questionCount} questions</span></span><ChevronRight size={15} className="text-[#fffaf0]/40" /></Link>)}</div>}<button onClick={doGenerate} disabled={generateQuiz.isPending} className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-[#f7c94b] hover:gap-3 disabled:opacity-50" data-testid="button-generate-another"><RotateCcw size={15} /> New practice round</button></section></div></div>;
+  const questionCount = Number(questionCountInput);
+  const validQuestionCount =
+    Number.isInteger(questionCount) &&
+    questionCount >= 10 &&
+    questionCount <= 50;
+  const doDelete = () => {
+    if (
+      window.confirm(
+        "Delete this material and its quizzes? This cannot be undone.",
+      )
+    )
+      deleteMaterial.mutate(
+        { materialId: id },
+        {
+          onSuccess: () => {
+            queryClient.invalidateQueries({
+              queryKey: getListMaterialsQueryKey(),
+            });
+            queryClient.invalidateQueries({
+              queryKey: getGetDashboardQueryKey(),
+            });
+            setLocation("/dashboard");
+          },
+        },
+      );
+  };
+  const doGenerate = () => {
+    if (!validQuestionCount) {
+      setQuestionCountError("Choose an integer between 10 and 50 questions.");
+      return;
+    }
+    setQuestionCountError("");
+    generateQuiz.mutate(
+      { materialId: id, data: { questionCount } },
+      {
+        onSuccess: (quiz) => {
+          queryClient.invalidateQueries({
+            queryKey: getGetMaterialQueryKey(id),
+          });
+          queryClient.invalidateQueries({
+            queryKey: getListMaterialQuizzesQueryKey(id),
+          });
+          setLocation(`/quizzes/${quiz.id}`);
+        },
+      },
+    );
+  };
+  if (materialQuery.isLoading)
+    return (
+      <div className="space-y-5">
+        <Skeleton className="h-8 w-20" />
+        <Skeleton className="h-48" />
+        <Skeleton className="h-64" />
+      </div>
+    );
+  if (materialQuery.isError || !material)
+    return (
+      <ErrorState
+        message={errorMessage(materialQuery.error)}
+        onRetry={() => materialQuery.refetch()}
+      />
+    );
+  return (
+    <div className="mx-auto max-w-5xl">
+      <Link
+        href="/dashboard"
+        className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground"
+        data-testid="link-material-back"
+      >
+        <ArrowLeft size={16} /> Back to overview
+      </Link>
+      <div className="mt-8 flex flex-col gap-5 border-b border-border pb-8 sm:flex-row sm:items-end sm:justify-between">
+        <div>
+          <p className="sf-mono text-xs text-[#c36b52]">study material</p>
+          <h1 className="sf-display mt-2 max-w-3xl text-5xl text-[#252a43]">
+            {material.title}
+          </h1>
+          <p className="mt-3 text-sm text-muted-foreground">
+            {material.textLength.toLocaleString()} characters · added{" "}
+            {formatDate(material.createdAt)}
+          </p>
+        </div>
+        <div className="flex gap-2">
+          <GhostButton
+            onClick={doDelete}
+            disabled={deleteMaterial.isPending}
+            className="text-[#a84f42]"
+            data-testid="button-delete-material"
+          >
+            <Trash2 size={16} /> Delete
+          </GhostButton>
+          <PrimaryButton
+            onClick={doGenerate}
+            disabled={generateQuiz.isPending}
+            data-testid="button-generate-quiz"
+          >
+            {generateQuiz.isPending ? (
+              <LoaderCircle className="animate-spin" size={17} />
+            ) : (
+              <Sparkles size={17} />
+            )}{" "}
+            {generateQuiz.isPending
+              ? "Forging…"
+              : `Generate ${validQuestionCount ? questionCount : "quiz"}`}
+          </PrimaryButton>
+        </div>
+      </div>
+      {generateQuiz.isError && (
+        <div className="mt-5">
+          <ErrorState message={errorMessage(generateQuiz.error)} />
+        </div>
+      )}
+      <div className="mt-8 grid gap-6 lg:grid-cols-[1.1fr_.9fr]">
+        <section className="rounded-3xl border border-border bg-card p-6 sm:p-8">
+          <div className="flex items-center justify-between">
+            <div>
+              <p className="sf-mono text-[10px] text-muted-foreground">
+                source text
+              </p>
+              <h2 className="sf-display mt-2 text-3xl">
+                The lesson, in your words.
+              </h2>
+            </div>
+            <span className="rounded-full bg-muted px-3 py-1.5 text-xs font-bold text-muted-foreground">
+              {material.text.length.toLocaleString()} chars
+            </span>
+          </div>
+          <p className="mt-6 max-h-[430px] overflow-y-auto whitespace-pre-wrap text-sm leading-7 text-muted-foreground">
+            {material.text}
+          </p>
+        </section>
+        <section className="rounded-3xl bg-[#252a43] p-6 text-[#fffaf0] sm:p-8">
+          <div className="flex items-center justify-between">
+            <p className="sf-mono text-[10px] text-[#fffaf0]/45">
+              practice rounds
+            </p>
+            <span className="flex size-9 items-center justify-center rounded-xl bg-[#f7c94b] text-[#252a43]">
+              <Target size={18} />
+            </span>
+          </div>
+          <div className="mt-6">
+            <label
+              htmlFor="quiz-question-count"
+              className="sf-mono text-[10px] text-[#fffaf0]/60"
+            >
+              question count
+            </label>
+            <div className="mt-2 flex items-center gap-3">
+              <input
+                id="quiz-question-count"
+                type="number"
+                min={10}
+                max={50}
+                step={1}
+                inputMode="numeric"
+                value={questionCountInput}
+                onChange={(event) => {
+                  const value = event.target.value;
+                  setQuestionCountInput(value);
+                  const count = Number(value);
+                  setQuestionCountError(
+                    value !== "" &&
+                      Number.isInteger(count) &&
+                      count >= 10 &&
+                      count <= 50
+                      ? ""
+                      : "Choose an integer between 10 and 50 questions.",
+                  );
+                }}
+                aria-invalid={!validQuestionCount}
+                aria-describedby="quiz-question-count-help"
+                className="sf-focus w-24 rounded-lg border border-[#fffaf0]/20 bg-[#fffaf0]/10 px-3 py-2 text-sm font-bold text-[#fffaf0] outline-none focus:border-[#f7c94b]"
+                data-testid="input-quiz-question-count"
+              />
+              <span className="text-sm text-[#fffaf0]/65">
+                {validQuestionCount
+                  ? `${questionCount} questions selected`
+                  : "10–50 questions"}
+              </span>
+            </div>
+            <p
+              id="quiz-question-count-help"
+              className="mt-2 text-xs text-[#fffaf0]/45"
+            >
+              Choose 10 to 50 questions.
+            </p>
+            {questionCountError && (
+              <p
+                className="mt-2 text-xs font-semibold text-[#f3b0a5]"
+                role="alert"
+                data-testid="status-question-count-validation"
+              >
+                {questionCountError}
+              </p>
+            )}
+          </div>
+          {quizzesQuery.isLoading ? (
+            <div className="mt-6 space-y-3">
+              <Skeleton className="h-14 bg-[#fffaf0]/10" />
+              <Skeleton className="h-14 bg-[#fffaf0]/10" />
+            </div>
+          ) : quizzes.length === 0 ? (
+            <div className="py-16">
+              <p className="sf-display text-3xl">Ready when you are.</p>
+              <p className="mt-3 text-sm leading-relaxed text-[#fffaf0]/55">
+                Generate {validQuestionCount ? questionCount : 10} questions
+                from this material and see what sticks.
+              </p>
+              <button
+                onClick={doGenerate}
+                className="mt-6 text-sm font-bold text-[#f7c94b]"
+                data-testid="button-empty-generate"
+              >
+                Make my first quiz <ArrowRight className="inline" size={15} />
+              </button>
+            </div>
+          ) : (
+            <div className="mt-6 space-y-3">
+              {quizzes.map((quiz) => (
+                <Link
+                  key={quiz.id}
+                  href={
+                    quiz.score == null
+                      ? `/quizzes/${quiz.id}`
+                      : `/results/${quiz.id}`
+                  }
+                  className="flex items-center gap-3 rounded-2xl border border-[#fffaf0]/10 bg-[#fffaf0]/5 p-3 hover:bg-[#fffaf0]/10"
+                  data-testid={`link-material-quiz-${quiz.id}`}
+                >
+                  <span className="flex size-9 items-center justify-center rounded-xl bg-[#fffaf0]/10 text-xs font-bold text-[#f7c94b]">
+                    {quiz.score == null
+                      ? "—"
+                      : `${Math.round((quiz.score / quiz.questionCount) * 100)}%`}
+                  </span>
+                  <span className="flex-1">
+                    <span className="block text-sm font-bold">
+                      {quiz.score == null
+                        ? "Unfinished round"
+                        : "Completed round"}
+                    </span>
+                    <span className="text-xs text-[#fffaf0]/45">
+                      {formatDate(quiz.createdAt)} · {quiz.questionCount}{" "}
+                      questions
+                    </span>
+                  </span>
+                  <ChevronRight size={15} className="text-[#fffaf0]/40" />
+                </Link>
+              ))}
+            </div>
+          )}
+          <button
+            onClick={doGenerate}
+            disabled={generateQuiz.isPending}
+            className="mt-7 inline-flex items-center gap-2 text-sm font-bold text-[#f7c94b] hover:gap-3 disabled:opacity-50"
+            data-testid="button-generate-another"
+          >
+            <RotateCcw size={15} /> New practice round
+          </button>
+        </section>
+      </div>
+    </div>
+  );
 }
 
 function QuizPage({ demo = false }: { demo?: boolean }) {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
-  const quizQuery = useGetQuiz(id, { query: { enabled: !demo, queryKey: getGetQuizQueryKey(id) } });
+  const quizQuery = useGetQuiz(id, {
+    query: { enabled: !demo, queryKey: getGetQuizQueryKey(id) },
+  });
   const submitQuiz = useSubmitQuiz();
   const queryClient = useQueryClient();
   const [, setLocation] = useLocation();
   const quiz = quizQuery.data;
-  const questions = demo ? demoQuestions : quiz?.questions ?? [];
+  const questions = demo ? demoQuestions : (quiz?.questions ?? []);
   const [current, setCurrent] = useState(0);
   const [answers, setAnswers] = useState<Record<number, number>>({});
-  const [localError, setLocalError] = useState('');
-  if (!demo && quizQuery.isLoading) return <div className="mx-auto max-w-3xl space-y-5"><Skeleton className="h-8 w-32" /><Skeleton className="h-3 w-full" /><Skeleton className="h-[480px]" /></div>;
-  if ((!demo && !quiz) || (!demo && quizQuery.isError)) return <ErrorState message={errorMessage(quizQuery.error)} onRetry={() => quizQuery.refetch()} />;
+  const [localError, setLocalError] = useState("");
+  if (!demo && quizQuery.isLoading)
+    return (
+      <div className="mx-auto max-w-3xl space-y-5">
+        <Skeleton className="h-8 w-32" />
+        <Skeleton className="h-3 w-full" />
+        <Skeleton className="h-[480px]" />
+      </div>
+    );
+  if ((!demo && !quiz) || (!demo && quizQuery.isError))
+    return (
+      <ErrorState
+        message={errorMessage(quizQuery.error)}
+        onRetry={() => quizQuery.refetch()}
+      />
+    );
   const question = questions[current];
   const selected = answers[question.id];
   const complete = Object.keys(answers).length === questions.length;
-  const choose = (answer: number) => { setAnswers((previous) => ({ ...previous, [question.id]: answer })); setLocalError(''); };
-  const next = () => { if (selected == null) { setLocalError('Pick an answer before moving on. You can change it later.'); return; } setCurrent((value) => Math.min(value + 1, questions.length - 1)); };
-  const submit = () => {
-    if (!complete) { setLocalError('Answer every question before you submit.'); return; }
-    const payload = { answers: questions.map((item) => ({ questionId: item.id, answer: answers[item.id] })) };
-    if (demo) {
-      const score = demoQuestions.reduce((total, item) => total + (answers[item.id] === item.correctAnswer ? 1 : 0), 0);
-      const result: QuizResult = { quizId: 0, materialId: 0, materialTitle: 'Quick start: study smarter', score, percentage: score / 10 * 100, correctCount: score, incorrectCount: 10 - score, reviews: demoQuestions.map((item) => ({ questionId: item.id, question: item.question, options: item.options, correctAnswer: item.correctAnswer, studentAnswer: answers[item.id], explanation: item.explanation, isCorrect: answers[item.id] === item.correctAnswer })) };
-      sessionStorage.setItem('studyforge-demo-result', JSON.stringify(result)); setLocation('/results/demo');
-    } else submitQuiz.mutate({ quizId: id, data: payload }, { onSuccess: (result) => { queryClient.invalidateQueries({ queryKey: getGetDashboardQueryKey() }); if (quiz?.materialId) { queryClient.invalidateQueries({ queryKey: getGetMaterialQueryKey(quiz.materialId) }); queryClient.invalidateQueries({ queryKey: getListMaterialQuizzesQueryKey(quiz.materialId) }); } sessionStorage.setItem(`studyforge-result-${id}`, JSON.stringify(result)); setLocation(`/results/${id}`); } });
+  const choose = (answer: number) => {
+    setAnswers((previous) => ({ ...previous, [question.id]: answer }));
+    setLocalError("");
   };
-  const quizTitle = demo ? 'Quick start: study smarter' : quiz?.materialTitle;
-  return <div className="mx-auto max-w-3xl"><div className="flex items-center justify-between"><Link href={demo ? '/' : `/materials/${quiz?.materialId}`} className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground" data-testid="link-quiz-back"><ArrowLeft size={16} /> Exit quiz</Link><span className="sf-mono text-[10px] text-muted-foreground">{demo ? 'quick start' : quizTitle}</span></div><div className="mt-9"><div className="flex items-end justify-between"><div><p className="sf-mono text-xs text-[#c36b52]">question {String(current + 1).padStart(2, '0')} / {questions.length}</p><h1 className="sf-display mt-2 text-4xl text-[#252a43]">Take a breath. Think it through.</h1></div><span className="hidden text-sm font-bold text-muted-foreground sm:block">{Math.round((current / questions.length) * 100)}% complete</span></div><div className="mt-6 h-2 overflow-hidden rounded-full bg-muted"><div className="h-full rounded-full bg-primary transition-[width] duration-300" style={{ width: `${((current + 1) / questions.length) * 100}%` }} /></div></div><section className="mt-8 rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-10"><p className="sf-mono text-[10px] text-muted-foreground">choose one answer</p><h2 className="sf-display mt-5 text-3xl leading-tight sm:text-4xl">{question.question}</h2><div className="mt-8 space-y-3">{question.options.map((option, index) => <button key={option} onClick={() => choose(index)} className={cx('sf-focus flex w-full items-center gap-4 rounded-2xl border p-4 text-left text-sm font-semibold', selected === index ? 'border-[#c36b52] bg-[#fff1ee] text-[#823d35] shadow-[0_0_0_3px_#c36b5222]' : 'border-border bg-background hover:-translate-y-0.5 hover:border-foreground/30')} data-testid={`button-answer-${index}`}><span className={cx('flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold', selected === index ? 'border-[#c36b52] bg-[#c36b52] text-[#fffaf0]' : 'border-border text-muted-foreground')}>{String.fromCharCode(65 + index)}</span><span className="flex-1">{option}</span>{selected === index && <Check size={18} className="text-[#c36b52]" />}</button>)}</div>{localError && <p className="mt-5 text-sm font-semibold text-[#a84f42]" data-testid="status-quiz-validation">{localError}</p>}<div className="mt-9 flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between"><GhostButton onClick={() => setCurrent((value) => Math.max(value - 1, 0))} disabled={current === 0} data-testid="button-previous"><ArrowLeft size={16} /> Back</GhostButton>{current === questions.length - 1 ? <PrimaryButton onClick={submit} disabled={submitQuiz.isPending} data-testid="button-submit-quiz">{submitQuiz.isPending ? <LoaderCircle className="animate-spin" size={17} /> : <Check size={17} />} {submitQuiz.isPending ? 'Checking your work…' : 'Finish quiz'}</PrimaryButton> : <PrimaryButton onClick={next} data-testid="button-next-question">Next question <ArrowRight size={17} /></PrimaryButton>}</div>{submitQuiz.isError && <div className="mt-5"><ErrorState message={errorMessage(submitQuiz.error)} /></div>}</section><div className="mt-5 flex flex-wrap justify-center gap-2">{questions.map((item, index) => <button key={item.id} onClick={() => setCurrent(index)} className={cx('size-8 rounded-full text-xs font-bold', index === current ? 'bg-secondary text-secondary-foreground' : answers[item.id] != null ? 'bg-[#e8f5ec] text-[#3a7859]' : 'bg-muted text-muted-foreground')} aria-label={`Go to question ${index + 1}`} data-testid={`button-question-jump-${index + 1}`}>{index + 1}</button>)}</div></div>;
+  const next = () => {
+    if (selected == null) {
+      setLocalError(
+        "Pick an answer before moving on. You can change it later.",
+      );
+      return;
+    }
+    setCurrent((value) => Math.min(value + 1, questions.length - 1));
+  };
+  const submit = () => {
+    if (!complete) {
+      setLocalError("Answer every question before you submit.");
+      return;
+    }
+    const payload = {
+      answers: questions.map((item) => ({
+        questionId: item.id,
+        answer: answers[item.id],
+      })),
+    };
+    if (demo) {
+      const score = demoQuestions.reduce(
+        (total, item) =>
+          total + (answers[item.id] === item.correctAnswer ? 1 : 0),
+        0,
+      );
+      const result: QuizResult = {
+        quizId: 0,
+        materialId: 0,
+        materialTitle: "Quick start: study smarter",
+        score,
+        percentage: (score / demoQuestions.length) * 100,
+        correctCount: score,
+        incorrectCount: demoQuestions.length - score,
+        reviews: demoQuestions.map((item) => ({
+          questionId: item.id,
+          question: item.question,
+          options: item.options,
+          correctAnswer: item.correctAnswer,
+          studentAnswer: answers[item.id],
+          explanation: item.explanation,
+          isCorrect: answers[item.id] === item.correctAnswer,
+        })),
+      };
+      sessionStorage.setItem("studyforge-demo-result", JSON.stringify(result));
+      setLocation("/results/demo");
+    } else
+      submitQuiz.mutate(
+        { quizId: id, data: payload },
+        {
+          onSuccess: (result) => {
+            queryClient.invalidateQueries({
+              queryKey: getGetDashboardQueryKey(),
+            });
+            if (quiz?.materialId) {
+              queryClient.invalidateQueries({
+                queryKey: getGetMaterialQueryKey(quiz.materialId),
+              });
+              queryClient.invalidateQueries({
+                queryKey: getListMaterialQuizzesQueryKey(quiz.materialId),
+              });
+            }
+            sessionStorage.setItem(
+              `studyforge-result-${id}`,
+              JSON.stringify(result),
+            );
+            setLocation(`/results/${id}`);
+          },
+        },
+      );
+  };
+  const quizTitle = demo ? "Quick start: study smarter" : quiz?.materialTitle;
+  return (
+    <div className="mx-auto max-w-3xl">
+      <div className="flex items-center justify-between">
+        <Link
+          href={demo ? "/" : `/materials/${quiz?.materialId}`}
+          className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground"
+          data-testid="link-quiz-back"
+        >
+          <ArrowLeft size={16} /> Exit quiz
+        </Link>
+        <span className="sf-mono text-[10px] text-muted-foreground">
+          {demo ? "quick start" : quizTitle}
+        </span>
+      </div>
+      <div className="mt-9">
+        <div className="flex items-end justify-between">
+          <div>
+            <p className="sf-mono text-xs text-[#c36b52]">
+              question {String(current + 1).padStart(2, "0")} /{" "}
+              {questions.length}
+            </p>
+            <h1 className="sf-display mt-2 text-4xl text-[#252a43]">
+              Take a breath. Think it through.
+            </h1>
+          </div>
+          <span className="hidden text-sm font-bold text-muted-foreground sm:block">
+            {Math.round((current / questions.length) * 100)}% complete
+          </span>
+        </div>
+        <div className="mt-6 h-2 overflow-hidden rounded-full bg-muted">
+          <div
+            className="h-full rounded-full bg-primary transition-[width] duration-300"
+            style={{ width: `${((current + 1) / questions.length) * 100}%` }}
+          />
+        </div>
+      </div>
+      <section className="mt-8 rounded-3xl border border-border bg-card p-6 shadow-sm sm:p-10">
+        <p className="sf-mono text-[10px] text-muted-foreground">
+          choose one answer
+        </p>
+        <h2 className="sf-display mt-5 text-3xl leading-tight sm:text-4xl">
+          {question.question}
+        </h2>
+        <div className="mt-8 space-y-3">
+          {question.options.map((option, index) => (
+            <button
+              key={option}
+              onClick={() => choose(index)}
+              className={cx(
+                "sf-focus flex w-full items-center gap-4 rounded-2xl border p-4 text-left text-sm font-semibold",
+                selected === index
+                  ? "border-[#252a43] bg-[#f3f1e9] text-[#252a43] shadow-[0_0_0_3px_#252a4322]"
+                  : "border-border bg-background hover:-translate-y-0.5 hover:border-foreground/30",
+              )}
+              data-testid={`button-answer-${index}`}
+              aria-pressed={selected === index}
+            >
+              <span
+                className={cx(
+                  "flex size-8 shrink-0 items-center justify-center rounded-full border text-xs font-bold",
+                  selected === index
+                    ? "border-[#252a43] bg-[#252a43] text-[#fffaf0]"
+                    : "border-border text-muted-foreground",
+                )}
+              >
+                {String.fromCharCode(65 + index)}
+              </span>
+              <span className="flex-1">{option}</span>
+            </button>
+          ))}
+        </div>
+        {localError && (
+          <p
+            className="mt-5 text-sm font-semibold text-[#a84f42]"
+            data-testid="status-quiz-validation"
+          >
+            {localError}
+          </p>
+        )}
+        <div className="mt-9 flex flex-col-reverse gap-3 border-t border-border pt-6 sm:flex-row sm:justify-between">
+          <GhostButton
+            onClick={() => setCurrent((value) => Math.max(value - 1, 0))}
+            disabled={current === 0}
+            data-testid="button-previous"
+          >
+            <ArrowLeft size={16} /> Back
+          </GhostButton>
+          {current === questions.length - 1 ? (
+            <PrimaryButton
+              onClick={submit}
+              disabled={submitQuiz.isPending}
+              data-testid="button-submit-quiz"
+            >
+              {submitQuiz.isPending ? (
+                <LoaderCircle className="animate-spin" size={17} />
+              ) : (
+                <Check size={17} />
+              )}{" "}
+              {submitQuiz.isPending ? "Checking your work…" : "Finish quiz"}
+            </PrimaryButton>
+          ) : (
+            <PrimaryButton onClick={next} data-testid="button-next-question">
+              Next question <ArrowRight size={17} />
+            </PrimaryButton>
+          )}
+        </div>
+        {submitQuiz.isError && (
+          <div className="mt-5">
+            <ErrorState message={errorMessage(submitQuiz.error)} />
+          </div>
+        )}
+      </section>
+      <div className="mt-5 flex flex-wrap justify-center gap-2">
+        {questions.map((item, index) => (
+          <button
+            key={item.id}
+            onClick={() => setCurrent(index)}
+            className={cx(
+              "size-8 rounded-full text-xs font-bold",
+              index === current
+                ? "bg-secondary text-secondary-foreground"
+                : answers[item.id] != null
+                  ? "bg-[#f3f1e9] text-[#252a43]"
+                  : "bg-muted text-muted-foreground",
+            )}
+            aria-label={`Go to question ${index + 1}`}
+            data-testid={`button-question-jump-${index + 1}`}
+          >
+            {index + 1}
+          </button>
+        ))}
+      </div>
+    </div>
+  );
 }
 
 function ResultsPage({ demo = false }: { demo?: boolean }) {
   const params = useParams<{ id: string }>();
   const id = Number(params.id);
   const [, setLocation] = useLocation();
-  const quizQuery = useGetQuiz(id, { query: { enabled: !demo, queryKey: getGetQuizQueryKey(id) } });
-  const [result] = useState<QuizResult | null>(() => { const raw = sessionStorage.getItem(demo ? 'studyforge-demo-result' : `studyforge-result-${id}`); return raw ? JSON.parse(raw) as QuizResult : null; });
-  if (!result && !demo && quizQuery.isLoading) return <div className="mx-auto max-w-4xl space-y-5"><Skeleton className="h-8 w-40" /><Skeleton className="h-56" /><Skeleton className="h-80" /></div>;
-  if (!result && !demo && quizQuery.isError) return <ErrorState message={errorMessage(quizQuery.error)} onRetry={() => quizQuery.refetch()} />;
-  if (!result && !demo && quizQuery.data) return <div className="mx-auto max-w-xl text-center pt-12"><span className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-[#fff5d6] text-[#876718]"><Clock3 size={28} /></span><h1 className="sf-display mt-6 text-4xl">This round is ready to take.</h1><p className="mt-3 text-muted-foreground">Submit your answers first, then your explanations will appear here.</p><Link href={`/quizzes/${id}`} className="mt-7 inline-flex"><PrimaryButton data-testid="button-take-results-quiz">Take quiz <ArrowRight size={17} /></PrimaryButton></Link></div>;
-  if (!result && demo) return <ErrorState message="Finish the demo quiz to see your review." onRetry={() => setLocation('/quizzes/demo')} />;
+  const quizQuery = useGetQuiz(id, {
+    query: { enabled: !demo, queryKey: getGetQuizQueryKey(id) },
+  });
+  const [result] = useState<QuizResult | null>(() => {
+    const raw = sessionStorage.getItem(
+      demo ? "studyforge-demo-result" : `studyforge-result-${id}`,
+    );
+    return raw ? (JSON.parse(raw) as QuizResult) : null;
+  });
+  if (!result && !demo && quizQuery.isLoading)
+    return (
+      <div className="mx-auto max-w-4xl space-y-5">
+        <Skeleton className="h-8 w-40" />
+        <Skeleton className="h-56" />
+        <Skeleton className="h-80" />
+      </div>
+    );
+  if (!result && !demo && quizQuery.isError)
+    return (
+      <ErrorState
+        message={errorMessage(quizQuery.error)}
+        onRetry={() => quizQuery.refetch()}
+      />
+    );
+  if (!result && !demo && quizQuery.data)
+    return (
+      <div className="mx-auto max-w-xl text-center pt-12">
+        <span className="mx-auto flex size-16 items-center justify-center rounded-3xl bg-[#fff5d6] text-[#876718]">
+          <Clock3 size={28} />
+        </span>
+        <h1 className="sf-display mt-6 text-4xl">
+          This round is ready to take.
+        </h1>
+        <p className="mt-3 text-muted-foreground">
+          Submit your answers first, then your explanations will appear here.
+        </p>
+        <Link href={`/quizzes/${id}`} className="mt-7 inline-flex">
+          <PrimaryButton data-testid="button-take-results-quiz">
+            Take quiz <ArrowRight size={17} />
+          </PrimaryButton>
+        </Link>
+      </div>
+    );
+  if (!result && demo)
+    return (
+      <ErrorState
+        message="Finish the demo quiz to see your review."
+        onRetry={() => setLocation("/quizzes/demo")}
+      />
+    );
   const reviews = result?.reviews ?? [];
   const score = result?.score ?? 0;
-  const percentage = result?.percentage ?? 0;
-  return <div className="mx-auto max-w-4xl"><div className="flex flex-wrap items-center justify-between gap-3"><Link href={demo ? '/' : `/materials/${result?.materialId ?? id}`} className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground" data-testid="link-results-back"><ArrowLeft size={16} /> {demo ? 'Back home' : 'Back to material'}</Link><div className="flex gap-2"><Link href={demo ? '/quizzes/demo' : `/quizzes/${result?.quizId ?? id}`} data-testid="link-try-again"><GhostButton as="span"><RotateCcw size={15} /> Try again</GhostButton></Link><Link href="/dashboard" className={cx(demo && 'hidden')} data-testid="link-results-dashboard"><GhostButton as="span">Dashboard <ArrowRight size={15} /></GhostButton></Link></div></div><section className="relative mt-8 overflow-hidden rounded-[30px] bg-[#252a43] p-7 text-[#fffaf0] sm:p-10"><div className="absolute -right-20 -top-24 size-64 rounded-full bg-[#f7c94b]/15 blur-2xl" /><div className="relative grid gap-8 sm:grid-cols-[1fr_auto] sm:items-center"><div><p className="sf-mono text-xs text-[#f7c94b]">round complete</p><h1 className="sf-display mt-3 max-w-xl text-5xl leading-tight sm:text-6xl">You showed up.<br />That counts.</h1><p className="mt-4 text-sm text-[#fffaf0]/55">{result?.materialTitle ?? quizQuery.data?.materialTitle ?? 'Practice round'} · {score} of {reviews.length || 10} correct</p></div><div className="flex size-36 flex-col items-center justify-center rounded-full border-[10px] border-[#f7c94b]/20 border-t-[#f7c94b] border-r-[#f7c94b]"><span className="sf-display text-4xl text-[#f7c94b]">{Math.round(percentage)}%</span><span className="sf-mono text-[9px] text-[#fffaf0]/45">score</span></div></div><div className="relative mt-9 grid grid-cols-2 gap-3 sm:max-w-sm"><div className="rounded-2xl bg-[#fffaf0]/10 p-4"><p className="sf-mono text-[10px] text-[#fffaf0]/45">correct</p><p className="mt-2 text-2xl font-bold text-[#b9dfc3]">{result?.correctCount ?? score}</p></div><div className="rounded-2xl bg-[#fffaf0]/10 p-4"><p className="sf-mono text-[10px] text-[#fffaf0]/45">revisit</p><p className="mt-2 text-2xl font-bold text-[#f3b0a5]">{result?.incorrectCount ?? Math.max(0, reviews.length - score)}</p></div></div></section><div className="mt-10 flex items-end justify-between"><div><p className="sf-mono text-xs text-[#c36b52]">answer review</p><h2 className="sf-display mt-2 text-4xl text-[#252a43]">What to keep.</h2></div><span className="text-sm text-muted-foreground">{reviews.length} explanations</span></div><div className="mt-6 space-y-4">{reviews.map((review, index) => <ReviewCard key={review.questionId} review={review} index={index} />)}</div></div>;
+  const percentage =
+    reviews.length > 0 && Number.isFinite(score)
+      ? Math.min(100, Math.max(0, (score / reviews.length) * 100))
+      : 0;
+  const circumference = 2 * Math.PI * 50;
+  return (
+    <div className="mx-auto max-w-4xl">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <Link
+          href={demo ? "/" : `/materials/${result?.materialId ?? id}`}
+          className="inline-flex items-center gap-2 text-sm font-bold text-muted-foreground hover:text-foreground"
+          data-testid="link-results-back"
+        >
+          <ArrowLeft size={16} /> {demo ? "Back home" : "Back to material"}
+        </Link>
+        <div className="flex gap-2">
+          <Link
+            href={demo ? "/quizzes/demo" : `/quizzes/${result?.quizId ?? id}`}
+            data-testid="link-try-again"
+          >
+            <GhostButton as="span">
+              <RotateCcw size={15} /> Try again
+            </GhostButton>
+          </Link>
+          <Link
+            href="/dashboard"
+            className={cx(demo && "hidden")}
+            data-testid="link-results-dashboard"
+          >
+            <GhostButton as="span">
+              Dashboard <ArrowRight size={15} />
+            </GhostButton>
+          </Link>
+        </div>
+      </div>
+      <section className="relative mt-8 overflow-hidden rounded-[30px] bg-[#252a43] p-7 text-[#fffaf0] sm:p-10">
+        <div className="absolute -right-20 -top-24 size-64 rounded-full bg-[#f7c94b]/15 blur-2xl" />
+        <div className="relative grid gap-8 sm:grid-cols-[1fr_auto] sm:items-center">
+          <div>
+            <p className="sf-mono text-xs text-[#f7c94b]">round complete</p>
+            <h1 className="sf-display mt-3 max-w-xl text-5xl leading-tight sm:text-6xl">
+              You showed up.
+              <br />
+              That counts.
+            </h1>
+            <p className="mt-4 text-sm text-[#fffaf0]/55">
+              {result?.materialTitle ??
+                quizQuery.data?.materialTitle ??
+                "Practice round"}{" "}
+              · {score} of {reviews.length} correct
+            </p>
+          </div>
+          <div
+            className="relative flex size-36 items-center justify-center"
+            role="img"
+            aria-label={`Quiz score ${Math.round(percentage)} percent`}
+          >
+            <svg
+              className="absolute inset-0 size-full"
+              viewBox="0 0 120 120"
+              aria-hidden="true"
+            >
+              <circle
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke="#f7c94b"
+                strokeOpacity="0.2"
+                strokeWidth="10"
+              />
+              <circle
+                cx="60"
+                cy="60"
+                r="50"
+                fill="none"
+                stroke="#f7c94b"
+                strokeWidth="10"
+                strokeDasharray={circumference}
+                strokeDashoffset={circumference * (1 - percentage / 100)}
+                strokeLinecap="butt"
+                transform="rotate(-90 60 60)"
+              />
+            </svg>
+            <div className="relative flex flex-col items-center">
+              <span className="sf-display text-4xl text-[#f7c94b]">
+                {Math.round(percentage)}%
+              </span>
+              <span className="sf-mono text-[9px] text-[#fffaf0]/45">
+                score
+              </span>
+            </div>
+          </div>
+        </div>
+        <div className="relative mt-9 grid grid-cols-2 gap-3 sm:max-w-sm">
+          <div className="rounded-2xl bg-[#fffaf0]/10 p-4">
+            <p className="sf-mono text-[10px] text-[#fffaf0]/45">correct</p>
+            <p className="mt-2 text-2xl font-bold text-[#b9dfc3]">
+              {result?.correctCount ?? score}
+            </p>
+          </div>
+          <div className="rounded-2xl bg-[#fffaf0]/10 p-4">
+            <p className="sf-mono text-[10px] text-[#fffaf0]/45">revisit</p>
+            <p className="mt-2 text-2xl font-bold text-[#f3b0a5]">
+              {result?.incorrectCount ?? Math.max(0, reviews.length - score)}
+            </p>
+          </div>
+        </div>
+      </section>
+      <div className="mt-10 flex items-end justify-between">
+        <div>
+          <p className="sf-mono text-xs text-[#c36b52]">answer review</p>
+          <h2 className="sf-display mt-2 text-4xl text-[#252a43]">
+            What to keep.
+          </h2>
+        </div>
+        <span className="text-sm text-muted-foreground">
+          {reviews.length} explanations
+        </span>
+      </div>
+      <div className="mt-6 space-y-4">
+        {reviews.map((review, index) => (
+          <ReviewCard key={review.questionId} review={review} index={index} />
+        ))}
+      </div>
+    </div>
+  );
 }
 
-function ReviewCard({ review, index }: { review: NonNullable<QuizResult['reviews']>[number]; index: number }) {
+function ReviewCard({
+  review,
+  index,
+}: {
+  review: NonNullable<QuizResult["reviews"]>[number];
+  index: number;
+}) {
   const answered = review.studentAnswer >= 0;
-  return <article className={cx('rounded-3xl border p-6 sm:p-7', review.isCorrect ? 'border-[#b9dfc3] bg-[#f2faf4]' : 'border-[#efb0a7] bg-[#fff1ee]')} data-testid={`card-review-${review.questionId}`}><div className="flex items-start gap-4"><span className={cx('flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold', review.isCorrect ? 'bg-[#b9dfc3] text-[#2f6248]' : 'bg-[#efb0a7] text-[#823d35]')}>{String(index + 1).padStart(2, '0')}</span><div className="min-w-0 flex-1"><div className="flex flex-wrap items-center justify-between gap-2"><span className={cx('sf-mono text-[10px]', review.isCorrect ? 'text-[#3a7859]' : 'text-[#a84f42]')}>{review.isCorrect ? 'correct' : 'worth another look'}</span>{review.isCorrect ? <Check size={18} className="text-[#3a7859]" /> : <CircleAlert size={18} className="text-[#a84f42]" />}</div><h3 className="mt-3 text-lg font-bold leading-snug text-[#252a43]">{review.question}</h3><div className="mt-5 grid gap-3 sm:grid-cols-2"><div className="rounded-2xl bg-card/70 p-3"><p className="sf-mono text-[9px] text-muted-foreground">your answer</p><p className="mt-1 text-sm font-semibold">{answered ? review.options[review.studentAnswer] : 'Not answered'}</p></div><div className="rounded-2xl bg-card/70 p-3"><p className="sf-mono text-[9px] text-muted-foreground">correct answer</p><p className="mt-1 text-sm font-semibold">{review.options[review.correctAnswer]}</p></div></div><div className="mt-5 flex gap-3 border-t border-current/10 pt-4"><Lightbulb size={16} className="mt-0.5 shrink-0 text-[#c36b52]" /><p className="text-sm leading-relaxed text-[#252a43]/70">{review.explanation}</p></div></div></div></article>;
+  return (
+    <article
+      className={cx(
+        "rounded-3xl border p-6 sm:p-7",
+        review.isCorrect
+          ? "border-[#b9dfc3] bg-[#f2faf4]"
+          : "border-[#efb0a7] bg-[#fff1ee]",
+      )}
+      data-testid={`card-review-${review.questionId}`}
+    >
+      <div className="flex items-start gap-4">
+        <span
+          className={cx(
+            "flex size-9 shrink-0 items-center justify-center rounded-xl text-sm font-bold",
+            review.isCorrect
+              ? "bg-[#b9dfc3] text-[#2f6248]"
+              : "bg-[#efb0a7] text-[#823d35]",
+          )}
+        >
+          {String(index + 1).padStart(2, "0")}
+        </span>
+        <div className="min-w-0 flex-1">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span
+              className={cx(
+                "sf-mono text-[10px]",
+                review.isCorrect ? "text-[#3a7859]" : "text-[#a84f42]",
+              )}
+            >
+              {review.isCorrect ? "correct" : "worth another look"}
+            </span>
+            {review.isCorrect ? (
+              <Check size={18} className="text-[#3a7859]" />
+            ) : (
+              <CircleAlert size={18} className="text-[#a84f42]" />
+            )}
+          </div>
+          <h3 className="mt-3 text-lg font-bold leading-snug text-[#252a43]">
+            {review.question}
+          </h3>
+          <div className="mt-5 grid gap-3 sm:grid-cols-2">
+            <div
+              className={cx(
+                "rounded-2xl p-3",
+                review.isCorrect
+                  ? "bg-[#e8f5ec] text-[#2f6248]"
+                  : "bg-[#fff1ee] text-[#823d35]",
+              )}
+            >
+              <div className="flex items-center justify-between gap-2">
+                <p className="sf-mono text-[9px] opacity-70">your answer</p>
+                {review.isCorrect ? <Check size={16} /> : <X size={16} />}
+              </div>
+              <p className="mt-1 text-sm font-semibold">
+                {answered
+                  ? review.options[review.studentAnswer]
+                  : "Not answered"}
+              </p>
+            </div>
+            <div className="rounded-2xl bg-[#e8f5ec] p-3 text-[#2f6248]">
+              <div className="flex items-center justify-between gap-2">
+                <p className="sf-mono text-[9px] opacity-70">correct answer</p>
+                <Check size={16} />
+              </div>
+              <p className="mt-1 text-sm font-semibold">
+                {review.options[review.correctAnswer]}
+              </p>
+            </div>
+          </div>
+          <div className="mt-5 flex gap-3 border-t border-current/10 pt-4">
+            <Lightbulb size={16} className="mt-0.5 shrink-0 text-[#c36b52]" />
+            <p className="text-sm leading-relaxed text-[#252a43]/70">
+              {review.explanation}
+            </p>
+          </div>
+        </div>
+      </div>
+    </article>
+  );
 }
 
 function Router() {

@@ -10,7 +10,7 @@ import type { QuizAnswerInput } from './quizAnswerInput';
 export interface QuizSubmissionInput {
   /**
      * @minItems 10
-     * @maxItems 10
+     * @maxItems 50
      */
   answers: QuizAnswerInput[];
 }
