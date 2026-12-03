@@ -14,7 +14,7 @@ Security fixes will generally be made to the latest code on the repository's def
 
 Instead, report them privately by emailing:
 
-****
+**teamlumaai@gmail.com**
 
 When reporting a potential vulnerability, please include:
 
