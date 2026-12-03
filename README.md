@@ -1,5 +1,3 @@
-# Luma_ai
-Luma AI is a Gemini-API powered study app aimed to help with studying and memorization using spaced repetition and practice tests offered on the website based on uploaded material(s)
 # Luma AI
 
 Luma AI is an AI-powered study companion designed to help students learn more effectively. It transforms study materials into interactive learning tools, helping students review concepts, practise what they've learned, and prepare for assessments.
